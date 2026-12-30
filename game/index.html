@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Aurora Curling — Ember vs Frost</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --ember: #ff5a3c; --ember-dark: #c93a22;
+    --frost: #2e9bff; --frost-dark: #1668b8;
+    --ink: #eaf4ff; --muted: #9db8d6;
+    --panel: rgba(13, 28, 52, .82); --panel-border: rgba(140, 190, 255, .22);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink); overflow-x: hidden;
+    background:
+      radial-gradient(1100px 520px at 15% -10%, rgba(64, 224, 178, .28), transparent 60%),
+      radial-gradient(900px 560px at 88% -6%, rgba(120, 90, 255, .30), transparent 60%),
+      radial-gradient(700px 500px at 50% 115%, rgba(46, 155, 255, .22), transparent 60%),
+      linear-gradient(180deg, #071426 0%, #0a1e3a 55%, #06101f 100%);
+    min-height: 100vh;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; opacity: .55;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 34% 8%, #cfe8ff, transparent),
+      radial-gradient(1.5px 1.5px at 58% 18%, #fff, transparent),
+      radial-gradient(1px 1px at 76% 30%, #cfe8ff, transparent),
+      radial-gradient(1.5px 1.5px at 90% 12%, #fff, transparent),
+      radial-gradient(1px 1px at 45% 36%, #fff, transparent),
+      radial-gradient(1px 1px at 24% 48%, #cfe8ff, transparent),
+      radial-gradient(1.5px 1.5px at 66% 44%, #fff, transparent);
+  }
+  header { text-align: center; padding: 14px 12px 4px; position: relative; }
+  header h1 { font-size: clamp(26px, 4.5vw, 40px); letter-spacing: .14em; font-weight: 800;
+    background: linear-gradient(92deg, #7dfcd4, #57b6ff 45%, #b18cff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-transform: uppercase; }
+  header p { color: var(--muted); font-size: 13px; letter-spacing: .22em; text-transform: uppercase; margin-top: 2px; }
+  main { display: flex; gap: 16px; justify-content: center; align-items: flex-start;
+    padding: 12px; position: relative; flex-wrap: wrap; }
+  .sheet-wrap { position: relative; border-radius: 22px; padding: 10px;
+    background: linear-gradient(160deg, rgba(90,160,255,.35), rgba(20,40,80,.5) 40%, rgba(64,224,178,.25));
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25); }
+  canvas#sheet { display: block; width: min(92vw, 470px); height: auto; border-radius: 14px;
+    touch-action: none; cursor: crosshair; background: #dceefc; }
+  .panel { width: min(92vw, 320px); display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px;
+    padding: 14px 16px; backdrop-filter: blur(8px); box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+  .score-row { display: flex; align-items: center; justify-content: space-between; }
+  .team { text-align: center; flex: 1; }
+  .team .name { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .team .pts { font-size: 44px; font-weight: 800; line-height: 1.05; }
+  .team.ember .pts { color: var(--ember); text-shadow: 0 0 22px rgba(255,90,60,.45); }
+  .team.frost .pts { color: var(--frost); text-shadow: 0 0 22px rgba(46,155,255,.45); }
+  .team .hammer { font-size: 10px; letter-spacing: .18em; color: #ffd166; height: 14px; text-transform: uppercase; }
+  .vs { color: var(--muted); font-weight: 700; padding: 0 4px; }
+  .meta-row { display: flex; justify-content: space-between; margin-top: 8px;
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .meta-row b { color: var(--ink); }
+  table.ends { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; text-align: center; }
+  table.ends th, table.ends td { padding: 3px 2px; border-top: 1px solid rgba(140,190,255,.14); color: var(--muted); }
+  table.ends td.e { color: #ffb59f; } table.ends td.f { color: #a9d6ff; }
+  #banner { min-height: 46px; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 16px; font-weight: 700; line-height: 1.35; }
+  #banner small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .label { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .stones-left { display: flex; justify-content: space-between; align-items: center; }
+  .dots { display: flex; gap: 5px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+    background: radial-gradient(circle at 35% 30%, #fff, #b9c9d9 55%, #7d93a9); position: relative; }
+  .dot::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; }
+  .dot.ember::after { background: var(--ember); } .dot.frost::after { background: var(--frost); }
+  .dot.spent { opacity: .18; filter: grayscale(1); }
+  .power-track { position: relative; height: 18px; border-radius: 9px; overflow: visible;
+    background: linear-gradient(90deg, #1d3a5f, #27507e); border: 1px solid var(--panel-border); }
+  #powerFill { height: 100%; width: 0%; border-radius: 9px;
+    background: linear-gradient(90deg, #40e0b2, #ffd166 60%, #ff5a3c); transition: none; }
+  #drawTick { position: absolute; top: -5px; width: 3px; height: 26px; background: #fff; border-radius: 2px;
+    box-shadow: 0 0 8px rgba(255,255,255,.9); }
+  #drawTick::after { content: "DRAW"; position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; letter-spacing: .12em; color: #fff; }
+  .power-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; margin-top: 14px; }
+  .btn-row { display: flex; gap: 8px; }
+  button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--panel-border);
+    background: rgba(30, 58, 96, .85); color: var(--ink); padding: 11px 10px; font-weight: 700;
+    letter-spacing: .04em; transition: transform .06s, background .15s, box-shadow .15s; user-select: none;
+    -webkit-user-select: none; touch-action: none; }
+  button:hover { background: rgba(42, 78, 128, .9); }
+  button:active { transform: translateY(1px) scale(.99); }
+  button:disabled { opacity: .38; cursor: default; }
+  button.active { background: linear-gradient(160deg, #ffb03a, #ff5a3c); color: #fff; border-color: transparent;
+    box-shadow: 0 6px 18px rgba(255,90,60,.4); }
+  #chargeBtn { flex: 1.5; font-size: 16px; padding: 15px 10px;
+    background: linear-gradient(160deg, #ff7a4d, #e63e1e); border-color: transparent; color: #fff;
+    box-shadow: 0 10px 24px rgba(230,62,30,.4); }
+  #sweepBtn { flex: 1; font-size: 16px; padding: 15px 10px;
+    background: linear-gradient(160deg, #35c4ff, #1668b8); border-color: transparent; color: #fff;
+    box-shadow: 0 10px 24px rgba(22,104,184,.4); }
+  #sweepBtn.sweeping { filter: brightness(1.35); }
+  .spin-row button { flex: 1; }
+  select { font: inherit; background: rgba(30,58,96,.9); color: var(--ink); border: 1px solid var(--panel-border);
+    border-radius: 10px; padding: 8px; width: 100%; font-weight: 600; }
+  .howto { font-size: 13px; line-height: 1.65; color: #c9def5; }
+  .howto b { color: #fff; }
+  .howto .k { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-bottom-width: 2px;
+    border-radius: 5px; padding: 0 5px; font-size: 11px; font-weight: 700; }
+  #log { font-size: 12.5px; line-height: 1.7; color: var(--muted); min-height: 64px; }
+  #log div:first-child { color: var(--ink); }
+  .overlay { position: absolute; inset: 10px; border-radius: 14px; display: none;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: rgba(5, 16, 34, .60); backdrop-filter: blur(2px); z-index: 5; }
+  .overlay.show { display: flex; }
+  .overlay .box { max-width: 380px; }
+  .overlay h2 { font-size: 30px; letter-spacing: .06em; margin-bottom: 8px; }
+  .overlay p { color: #c9def5; line-height: 1.6; font-size: 14.5px; margin-bottom: 16px; }
+  .overlay button { font-size: 16px; padding: 13px 26px; margin: 4px;
+    background: linear-gradient(160deg, #40e0b2, #159a74); border-color: transparent; color: #04241a; }
+  .overlay button.ghost { background: rgba(30,58,96,.9); color: var(--ink); border: 1px solid var(--panel-border); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 6px 12px 20px; letter-spacing: .08em; }
+  #test-results { display: none; white-space: pre-wrap; font-family: monospace; padding: 16px; }
+  @media (max-width: 860px) {
+    main { flex-direction: column; align-items: center; }
+    .panel { width: min(94vw, 470px); }
+  }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<header>
+  <h1>Aurora Curling</h1>
+  <p>Ember vs Frost · 4 ends · hammer decides</p>
+</header>
+<main>
+  <div class="sheet-wrap">
+    <canvas id="sheet" width="560" height="900" aria-label="Curling sheet"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="box">
+        <h2 id="ovTitle">Welcome to the ice</h2>
+        <p id="ovText"></p>
+        <div id="ovButtons"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="panel">
+    <section class="card">
+      <div class="score-row">
+        <div class="team ember">
+          <div class="name">Ember · You</div>
+          <div class="pts" id="scoreEmber">0</div>
+          <div class="hammer" id="hammerEmber"></div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="team frost">
+          <div class="name">Frost · CPU</div>
+          <div class="pts" id="scoreFrost">0</div>
+          <div class="hammer" id="hammerFrost"></div>
+        </div>
+      </div>
+      <div class="meta-row">
+        <span>End <b id="endLabel">1 / 4</b></span>
+        <span>Throw <b id="throwLabel">1 / 8</b></span>
+        <span>Hammer <b id="hammerLabel">Ember</b></span>
+      </div>
+      <table class="ends" id="endsTable"></table>
+    </section>
+    <section class="card"><div id="banner">Loading the sheet…</div></section>
+    <section class="card">
+      <div class="stones-left">
+        <div>
+          <div class="label" style="margin:0 0 6px">Ember stones</div>
+          <div class="dots" id="dotsEmber"></div>
+        </div>
+        <div>
+          <div class="label" style="margin:0 0 6px;text-align:right">Frost stones</div>
+          <div class="dots" id="dotsFrost"></div>
+        </div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="label" style="margin-bottom:17px">Delivery power</div>
+      <div class="power-track"><div id="powerFill"></div><div id="drawTick"></div></div>
+      <div class="power-num"><span id="powerNum">0</span>% · white tick = draw weight to the button</div>
+      <div style="height:10px"></div>
+      <div class="label">Handle turn (curl)</div>
+      <div class="btn-row spin-row">
+        <button id="spinLeft" type="button">◀ Curl left</button>
+        <button id="spinNone" type="button">Straight</button>
+        <button id="spinRight" type="button">Curl right ▶</button>
+      </div>
+      <div style="height:10px"></div>
+      <div class="btn-row">
+        <button id="chargeBtn" type="button">Hold to charge</button>
+        <button id="sweepBtn" type="button">Hold to sweep</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="label">Match</div>
+      <div class="btn-row">
+        <button id="newBtn" type="button" style="flex:1">New match</button>
+        <button id="helpBtn" type="button" style="flex:1">How to play</button>
+        <button id="soundBtn" type="button" style="flex:1">Sound: on</button>
+      </div>
+      <div style="height:10px"></div>
+      <select id="difficulty" aria-label="Difficulty">
+        <option value="easy">Frost CPU — Easy (rookie skip)</option>
+        <option value="normal" selected>Frost CPU — Normal (club skip)</option>
+        <option value="hard">Frost CPU — Hard (championship skip)</option>
+      </select>
+    </section>
+    <section class="card">
+      <div class="label">Ice talk</div>
+      <div id="log"></div>
+    </section>
+    <section class="card howto">
+      <div class="label">Quick guide</div>
+      <b>1. Aim</b> — move the mouse or drag on the ice.<br>
+      <b>2. Curl</b> — pick a handle turn; the stone bends that way late.<br>
+      <b>3. Throw</b> — hold <span class="k">mouse</span>/<span class="k">space</span> or the orange button, release to deliver.<br>
+      <b>4. Sweep</b> — hold while your stone slides: it travels farther and curls less.<br>
+      Closest stone to the button scores — one point per stone beating the opponent's best.
+    </section>
+  </aside>
+</main>
+<footer>Aurora Curling · an original single-file game · no network needed</footer>
+<div id="test-results"></div>
+<script>
+"use strict";
+/* ============================================================
+   Aurora Curling — a complete original curling game.
+   Top-down sheet, real stone physics (friction, curl, elastic
+   collisions), sweeping, a strategy-driven CPU skip, 4 ends,
+   hammer rotation, scoring, rematch. No external assets.
+   ============================================================ */
+const W = 560, H = 900;
+const SHEET = { left: 46, right: 514, top: 26, bottom: 874 };
+const HOUSE = { x: 280, y: 196, r12: 124, r8: 84, r4: 46, button: 17 };
+const HACK = { x: 280, y: 806 };
+const HOG_Y = 348;            // far hog line
+const BACK_Y = HOUSE.y - HOUSE.r12 - 26;
+const STONE_R = 17;
+const FRICTION = 52;          // px/s^2 deceleration on unswept ice
+const SWEEP_FRICTION = 30;    // while sweeping
+const ENDS_TOTAL = 4;
+const STONES_PER_END = 4;     // per team
+const TEAMS = {
+  ember: { name: "Ember", color: "#ff5a3c", dark: "#c93a22", light: "#ffb59f" },
+  frost: { name: "Frost", color: "#2e9bff", dark: "#1668b8", light: "#a9d6ff" }
+};
+const other = t => (t === "ember" ? "frost" : "ember");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; // ~N(0, .38)
+
+const canvas = document.getElementById("sheet");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+const G = {
+  state: "menu",            // menu | aim | charging | moving | aiwait | endsummary | gameover
+  stones: [],               // {x,y,vx,vy,team,spin,moving,trail:[],id}
+  end: 1, throwIndex: 0,    // 0..7 within an end
+  hammer: "ember",
+  score: { ember: 0, frost: 0 },
+  endScores: [],            // [{ember, frost}]
+  aimAngle: 0,              // radians from straight up-sheet, + = right
+  spin: 1,                  // -1 left, 0 straight, 1 right
+  power: 0, chargeDir: 1,
+  sweeping: false, sweepPhase: 0,
+  activeStone: null, thrownBy: null, hitSomething: false,
+  brushTrail: [],           // {x,y,age,side}
+  particles: [],
+  message: "", subMessage: "",
+  sound: true, difficulty: "normal",
+  aiTimer: 0, bannerFlash: 0,
+  demo: null
+};
+let stoneSeq = 0;
+
+function throwerOf(index) {
+  const first = other(G.hammer);
+  return index % 2 === 0 ? first : G.hammer;
+}
+function stonesThrown(team) {
+  let n = 0;
+  for (let i = 0; i < G.throwIndex; i++) if (throwerOf(i) === team) n++;
+  return n;
+}
+function inHouse(s) { return dist(s, HOUSE) <= HOUSE.r12 + STONE_R * 0.4; }
+function shotStone() {
+  let best = null, bd = 1e9;
+  for (const s of G.stones) {
+    if (!inHouse(s)) continue;
+    const d = dist(s, HOUSE);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+function scoreEnd(stones) {
+  const inPlay = stones.filter(inHouse).sort((a, b) => dist(a, HOUSE) - dist(b, HOUSE));
+  if (!inPlay.length) return { team: null, points: 0 };
+  const winner = inPlay[0].team;
+  let points = 0;
+  for (const s of inPlay) {
+    if (s.team !== winner) break;
+    points++;
+  }
+  return { team: winner, points };
+}
+/* Speed that stops exactly at distance d on unswept ice. */
+function drawSpeed(d) { return Math.sqrt(2 * FRICTION * Math.max(0, d)); }
+function powerToSpeed(p) { return 170 + (p / 100) * 400; }
+function speedToPower(v) { return clamp(((v - 170) / 400) * 100, 0, 100); }
+function drawPower() { return speedToPower(drawSpeed(dist(HACK, HOUSE))); }
+
+/* ---------------- sound (synthesised, no files) ---------------- */
+let audioCtx = null;
+function ensureAudio() {
+  if (!G.sound) return null;
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, dur, gain, type) {
+  const ac = ensureAudio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(gain, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function noiseBurst(dur, gain, freq) {
+  const ac = ensureAudio(); if (!ac) return;
+  const len = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.8;
+  const g = ac.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(ac.destination); src.start();
+}
+const sfx = {
+  release: () => noiseBurst(0.35, 0.12, 900),
+  hit: v => { tone(180 + v * 2, 0.09, clamp(v / 220, 0.03, 0.3), "triangle"); noiseBurst(0.05, clamp(v / 500, 0.02, 0.16), 2600); },
+  sweep: () => noiseBurst(0.16, 0.05, 1800),
+  score: () => { tone(660, 0.16, 0.12); setTimeout(() => tone(880, 0.22, 0.12), 130); },
+  bad: () => tone(196, 0.3, 0.1, "triangle"),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.3, 0.13), i * 150))
+};
+
+/* ---------------- physics ---------------- */
+function stepPhysics(dt) {
+  const sub = 4, h = dt / sub;
+  for (let k = 0; k < sub; k++) {
+    for (const s of G.stones) {
+      const sp = Math.hypot(s.vx, s.vy);
+      if (sp <= 0) continue;
+      const isActive = s === G.activeStone;
+      const sweepingThis = isActive && G.sweeping && s.team === "ember" || isActive && s.aiSweep;
+      const fric = sweepingThis ? SWEEP_FRICTION : FRICTION;
+      // curl: lateral bend grows as the stone slows; sweeping straightens it
+      const curlAmt = s.spin * 13 * clamp(1 - sp / 520, 0, 1) * (sweepingThis ? 0.35 : 1);
+      const px = -s.vy / sp, py = s.vx / sp; // perpendicular (right of travel when moving up-sheet is +x)
+      s.vx += px * curlAmt * h; // spin=+1 bends right while travelling up-sheet
+      s.vy += py * curlAmt * h;
+      const nsp = Math.max(0, sp - fric * h);
+      if (nsp === 0) { s.vx = 0; s.vy = 0; }
+      else { const f = nsp / sp; s.vx *= f; s.vy *= f; }
+      s.x += s.vx * h; s.y += s.vy * h;
+      s.rot += sp * h * 0.004 * (s.spin || 0.4);
+    }
+    // stone-stone collisions (equal mass, restitution .92)
+    for (let i = 0; i < G.stones.length; i++) {
+      for (let j = i + 1; j < G.stones.length; j++) {
+        const a = G.stones[i], b = G.stones[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const min = STONE_R * 2;
+        if (d === 0) { dx = 0.01; dy = 0; d = 0.01; }
+        if (d < min) {
+          const nx = dx / d, ny = dy / d, overlap = (min - d) / 2;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const rel = rvx * nx + rvy * ny;
+          if (rel < 0) {
+            const e = 0.92, imp = -(1 + e) * rel / 2;
+            a.vx -= imp * nx; a.vy -= imp * ny;
+            b.vx += imp * nx; b.vy += imp * ny;
+            if (Math.abs(rel) > 14) {
+              sfx.hit(Math.abs(rel));
+              spawnChips((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(rel));
+            }
+            if (a === G.activeStone || b === G.activeStone) G.hitSomething = true;
+          }
+        }
+      }
+    }
+    // out of play: sides and back line remove the stone
+    for (const s of G.stones) {
+      if (s.x < SHEET.left - 6 || s.x > SHEET.right + 6 || s.y < BACK_Y - 30) s.out = true;
+    }
+    if (G.stones.some(s => s.out)) {
+      const gone = G.stones.filter(s => s.out);
+      G.stones = G.stones.filter(s => !s.out);
+      for (const s of gone) log(`${TEAMS[s.team].name} stone leaves play.`);
+    }
+  }
+}
+function anyMoving() { return G.stones.some(s => Math.hypot(s.vx, s.vy) > 2.5); }
+function spawnChips(x, y, power) {
+  const n = clamp(Math.round(power / 14), 3, 14);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * power * 0.7;
+    G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, age: 0, life: 0.45 + Math.random() * 0.3, r: 1 + Math.random() * 2.2 });
+  }
+}
+
+/* ---------------- game flow ---------------- */
+function log(msg) {
+  const el = $("log");
+  const div = document.createElement("div");
+  div.textContent = msg;
+  el.prepend(div);
+  while (el.children.length > 5) el.removeChild(el.lastChild);
+}
+function setBanner(main, sub) {
+  G.message = main; G.subMessage = sub || "";
+  $("banner").innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.textContent = main;
+  if (sub) { const s = document.createElement("small"); s.textContent = sub; wrap.appendChild(s); }
+  $("banner").appendChild(wrap);
+}
+function newMatch() {
+  G.end = 1; G.score = { ember: 0, frost: 0 }; G.endScores = [];
+  G.hammer = "ember";
+  $("log").innerHTML = "";
+  log("New match — Ember has the hammer in end 1.");
+  startEnd();
+}
+function startEnd() {
+  G.stones = []; G.throwIndex = 0; G.brushTrail = []; G.particles = [];
+  G.activeStone = null; G.power = 0;
+  hideOverlay();
+  nextTurn();
+}
+function nextTurn() {
+  updateHUD();
+  if (G.throwIndex >= STONES_PER_END * 2) return finishEnd();
+  const team = throwerOf(G.throwIndex);
+  G.thrownBy = team;
+  if (team === "ember") {
+    G.state = "aim"; G.aimAngle = 0; G.power = 0;
+    const last = G.throwIndex === STONES_PER_END * 2 - 1;
+    setBanner(last ? "Last stone — hammer throw!" : "Your throw, Ember",
+      "Aim with the mouse, hold to charge, release to deliver.");
+  } else {
+    G.state = "aiwait"; G.aiTimer = 1.15;
+    setBanner("Frost is reading the ice…", "The CPU skip is calling the shot.");
+  }
+  updateButtons();
+}
+function deliver(team, angle, power, spin) {
+  const speed = powerToSpeed(power);
+  const s = {
+    id: ++stoneSeq, team, spin,
+    x: HACK.x, y: HACK.y,
+    vx: Math.sin(angle) * speed, vy: -Math.cos(angle) * speed,
+    rot: Math.random() * Math.PI, trail: [], aiSweep: false, out: false
+  };
+  G.stones.push(s);
+  G.activeStone = s; G.hitSomething = false; G.sweeping = false;
+  G.state = "moving";
+  sfx.release();
+  log(`${TEAMS[team].name} delivers at ${Math.round(power)}%${spin ? (spin > 0 ? ", curling right" : ", curling left") : ", straight"}.`);
+  updateButtons();
+}
+function settleThrow() {
+  const s = G.activeStone;
+  // hog-line rule: a delivered stone that stops short of the hog line
+  // without touching anything is burned (removed).
+  if (s && G.stones.includes(s) && !G.hitSomething && s.y > HOG_Y) {
+    G.stones = G.stones.filter(x => x !== s);
+    log(`${TEAMS[s.team].name} stone burned — short of the hog line.`);
+    if (s.team === "ember") sfx.bad();
+  }
+  if (s) s.aiSweep = false;
+  G.activeStone = null; G.sweeping = false;
+  G.throwIndex++;
+  updateHUD();
+  nextTurn();
+}
+function finishEnd() {
+  const res = scoreEnd(G.stones);
+  const row = { ember: 0, frost: 0 };
+  if (res.team) { row[res.team] = res.points; G.score[res.team] += res.points; }
+  G.endScores.push(row);
+  updateHUD();
+  const shot = shotStone();
+  if (G.end >= ENDS_TOTAL) return finishMatch(res);
+  G.state = "endsummary";
+  if (res.team) {
+    sfx.score();
+    log(`End ${G.end}: ${TEAMS[res.team].name} scores ${res.points}.`);
+    setBanner(`${TEAMS[res.team].name} takes ${res.points} in end ${G.end}`,
+      `Match score — Ember ${G.score.ember} · Frost ${G.score.frost}`);
+  } else {
+    log(`End ${G.end}: blanked, no score.`);
+    setBanner(`End ${G.end} is blanked`, "No stone in the house. Hammer stays put.");
+  }
+  // loser of the end gets the hammer; a blank keeps it where it is
+  if (res.team) G.hammer = other(res.team);
+  showOverlay(
+    res.team ? `${TEAMS[res.team].name} +${res.points}` : "Blank end",
+    `End ${G.end} of ${ENDS_TOTAL} is done. Match score: Ember ${G.score.ember} — Frost ${G.score.frost}. ` +
+    `${TEAMS[G.hammer].name} throws last (hammer) in end ${G.end + 1}.` +
+    (shot ? ` Shot stone sat ${Math.round(dist(shot, HOUSE))}px from the button.` : ""),
+    [{ label: `Start end ${G.end + 1}`, fn: () => { G.end++; startEnd(); } }]
+  );
+  updateButtons();
+}
+function finishMatch(lastRes) {
+  G.state = "gameover";
+  const e = G.score.ember, f = G.score.frost;
+  let title, text;
+  if (e > f) { title = "Ember wins the aurora!"; sfx.win(); }
+  else if (f > e) { title = "Frost takes the match"; sfx.bad(); }
+  else { title = "A dead heat on the ice"; }
+  text = `Final score after ${ENDS_TOTAL} ends — Ember ${e} · Frost ${f}. ` +
+    (lastRes.team ? `${TEAMS[lastRes.team].name} scored ${lastRes.points} in the last end. ` : "The last end was blanked. ") +
+    "Run it back?";
+  log(`Match over: Ember ${e} — Frost ${f}.`);
+  setBanner(title, `Final — Ember ${e} · Frost ${f}`);
+  showOverlay(title, text, [
+    { label: "Rematch", fn: newMatch },
+    { label: "Admire the ice", ghost: true, fn: hideOverlay }
+  ]);
+  updateButtons();
+}
+
+/* ---------------- Frost CPU skip ----------------
+   Reads the house like a skip: take out a shot stone it cannot
+   out-draw, guard a lead, otherwise draw to the button with a
+   curl that bends around guards. Error scales with difficulty. */
+function aiChooseShot() {
+  const err = { easy: 1.9, normal: 1.0, hard: 0.45 }[G.difficulty];
+  const shot = shotStone();
+  const frostLeft = STONES_PER_END - stonesThrown("frost");
+  const aimAt = (tx, ty, speed, spin) => {
+    // pre-compensate expected curl drift
+    const drift = spin * 34;
+    const angle = Math.atan2(tx - drift - HACK.x, HACK.y - ty);
+    return {
+      angle: angle + gauss() * 0.02 * err,
+      power: speedToPower(speed * (1 + gauss() * 0.045 * err)),
+      spin
+    };
+  };
+  // 1) Takeout: Ember holds shot stone and it is hittable.
+  if (shot && shot.team === "ember" && frostLeft >= 1) {
+    const guard = G.stones.some(s => s.team === "ember" && s !== shot &&
+      s.y > shot.y + 40 && Math.abs(s.x - shot.x) < 34 && s.y < HOG_Y + 120);
+    if (!guard || G.difficulty === "hard") {
+      log("Frost calls the takeout.");
+      const d = dist(HACK, shot);
+      return aimAt(shot.x, shot.y, drawSpeed(d) * 1.42, Math.random() < 0.5 ? -1 : 1);
+    }
+  }
+  // 2) Guard: Frost holds shot with stones to spare — protect it.
+  if (shot && shot.team === "frost" && frostLeft >= 2 && G.throwIndex < 5) {
+    log("Frost throws a guard.");
+    const gy = HOUSE.y + HOUSE.r12 + 62;
+    return aimAt(shot.x + gauss() * 14, gy, drawSpeed(HACK.y - gy) * 1.0, shot.x < HOUSE.x ? 1 : -1);
+  }
+  // 3) Draw: to the button, or freeze onto Ember's best.
+  const emberBest = G.stones.filter(s => s.team === "ember" && inHouse(s))
+    .sort((a, b) => dist(a, HOUSE) - dist(b, HOUSE))[0];
+  let tx = HOUSE.x + gauss() * 16, ty = HOUSE.y + gauss() * 14;
+  if (emberBest && dist(emberBest, HOUSE) < 60 && Math.random() < 0.6) {
+    tx = emberBest.x + (emberBest.x < HOUSE.x ? -STONE_R * 1.4 : STONE_R * 1.4);
+    ty = emberBest.y + STONE_R * 0.6;
+    log("Frost tries the freeze.");
+  } else {
+    log("Frost draws to the house.");
+  }
+  const spin = tx < HOUSE.x ? -1 : 1;
+  return aimAt(tx, ty, drawSpeed(Math.hypot(tx - HACK.x, HACK.y - ty)), spin);
+}
+function aiSweepDecision() {
+  const s = G.activeStone;
+  if (!s || s.team !== "frost") return;
+  const sp = Math.hypot(s.vx, s.vy);
+  if (sp < 8) { s.aiSweep = false; return; }
+  // sweep when the stone would otherwise stop short of the house
+  const stopY = s.y - (sp * sp) / (2 * FRICTION) * (Math.abs(s.vy) / sp);
+  s.aiSweep = stopY > HOUSE.y + 40 && s.y > HOUSE.y && !G.hitSomething;
+}
+
+/* ---------------- HUD / overlay ---------------- */
+function updateHUD() {
+  $("scoreEmber").textContent = G.score.ember;
+  $("scoreFrost").textContent = G.score.frost;
+  $("endLabel").textContent = `${Math.min(G.end, ENDS_TOTAL)} / ${ENDS_TOTAL}`;
+  $("throwLabel").textContent = `${Math.min(G.throwIndex + 1, STONES_PER_END * 2)} / ${STONES_PER_END * 2}`;
+  $("hammerLabel").textContent = TEAMS[G.hammer].name;
+  $("hammerEmber").textContent = G.hammer === "ember" ? "★ hammer" : "";
+  $("hammerFrost").textContent = G.hammer === "frost" ? "★ hammer" : "";
+  let html = "<tr><th></th>" + Array.from({ length: ENDS_TOTAL }, (_, i) => `<th>${i + 1}</th>`).join("") + "<th>Total</th></tr>";
+  for (const team of ["ember", "frost"]) {
+    html += `<tr><td>${TEAMS[team].name}</td>`;
+    for (let i = 0; i < ENDS_TOTAL; i++) {
+      const row = G.endScores[i];
+      html += `<td class="${team === "ember" ? "e" : "f"}">${row ? row[team] : "·"}</td>`;
+    }
+    html += `<td><b>${G.score[team]}</b></td></tr>`;
+  }
+  $("endsTable").innerHTML = html;
+  for (const team of ["ember", "frost"]) {
+    const el = team === "ember" ? $("dotsEmber") : $("dotsFrost");
+    el.innerHTML = "";
+    const thrown = stonesThrown(team) + (G.state === "moving" && G.thrownBy === team ? 0 : 0);
+    for (let i = 0; i < STONES_PER_END; i++) {
+      const d = document.createElement("div");
+      d.className = `dot ${team}` + (i < thrown ? " spent" : "");
+      el.appendChild(d);
+    }
+  }
+  $("drawTick").style.left = `calc(${drawPower()}% - 1px)`;
+}
+function updatePowerUI() {
+  $("powerFill").style.width = G.power + "%";
+  $("powerNum").textContent = Math.round(G.power);
+}
+function updateButtons() {
+  const myAim = G.state === "aim" || G.state === "charging";
+  $("chargeBtn").disabled = !myAim;
+  $("sweepBtn").disabled = !(G.state === "moving" && G.thrownBy === "ember");
+  for (const [id, v] of [["spinLeft", -1], ["spinNone", 0], ["spinRight", 1]]) {
+    $(id).classList.toggle("active", G.spin === v);
+    $(id).disabled = !myAim;
+  }
+  $("chargeBtn").textContent = G.state === "charging" ? `Release! ${Math.round(G.power)}%` : "Hold to charge";
+}
+function showOverlay(title, text, buttons) {
+  $("ovTitle").textContent = title;
+  $("ovText").textContent = text;
+  const wrap = $("ovButtons");
+  wrap.innerHTML = "";
+  for (const b of buttons) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = b.label;
+    if (b.ghost) btn.className = "ghost";
+    btn.addEventListener("click", () => { ensureAudio(); b.fn(); });
+    wrap.appendChild(btn);
+  }
+  $("overlay").classList.add("show");
+}
+function hideOverlay() { $("overlay").classList.remove("show"); }
+function showHelp() {
+  showOverlay("How to play",
+    "You are Ember (orange). Each end, both skips throw 4 stones, alternating; the hammer team throws last. " +
+    "Aim with the mouse or a drag, choose a handle turn so the stone curls left or right as it slows, " +
+    "then hold to charge power and release to deliver. The white tick is draw weight — enough to stop on the button. " +
+    "While your stone slides, hold to sweep: sweeping melts the pebble so the stone runs farther and straighter. " +
+    "Knock Frost stones out, guard your own, and finish closest to the button: you score one point for every " +
+    "stone closer than Frost's best. Stones stopping short of the hog line untouched are burned. " +
+    "Four ends decide the match — loser of an end takes the hammer next.",
+    [{ label: G.state === "menu" ? "Start match" : "Back to the ice", fn: () => { if (G.state === "menu") newMatch(); else hideOverlay(); } }]);
+}
+
+/* ---------------- input ---------------- */
+function canvasPos(evt) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (evt.clientX - r.left) * W / r.width, y: (evt.clientY - r.top) * H / r.height };
+}
+function setAimFromPoint(p) {
+  if (G.state !== "aim") return;
+  G.aimAngle = clamp(Math.atan2(p.x - HACK.x, HACK.y - p.y), -0.24, 0.24);
+}
+let pointerHeld = false, pointerMoved = false, downAt = 0;
+canvas.addEventListener("pointermove", evt => {
+  const p = canvasPos(evt);
+  if (evt.pointerType === "mouse" || pointerHeld) setAimFromPoint(p);
+  if (pointerHeld) pointerMoved = true;
+});
+canvas.addEventListener("pointerdown", evt => {
+  ensureAudio();
+  pointerHeld = true; pointerMoved = false; downAt = performance.now();
+  canvas.setPointerCapture(evt.pointerId);
+  setAimFromPoint(canvasPos(evt));
+  if (G.state === "moving" && G.thrownBy === "ember") setSweep(true);
+  else if (G.state === "aim" && evt.pointerType === "mouse") startCharge();
+});
+function pointerUp(evt) {
+  pointerHeld = false;
+  if (G.sweeping) setSweep(false);
+  if (G.state === "charging" && evt.pointerType === "mouse") releaseCharge();
+}
+canvas.addEventListener("pointerup", pointerUp);
+canvas.addEventListener("pointercancel", pointerUp);
+
+function startCharge() {
+  if (G.state !== "aim") return;
+  G.state = "charging"; G.power = 0; G.chargeDir = 1;
+  updateButtons();
+}
+function releaseCharge() {
+  if (G.state !== "charging") return;
+  const p = Math.max(G.power, 4);
+  deliver("ember", G.aimAngle, p, G.spin);
+  G.power = 0; updatePowerUI();
+}
+function setSweep(on) {
+  G.sweeping = on && G.state === "moving" && G.thrownBy === "ember";
+  $("sweepBtn").classList.toggle("sweeping", G.sweeping);
+  $("sweepBtn").textContent = G.sweeping ? "Sweeping!" : "Hold to sweep";
+}
+function holdButton(el, down, up) {
+  el.addEventListener("pointerdown", evt => { evt.preventDefault(); ensureAudio(); down(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
+    el.addEventListener(ev, evt => { evt.preventDefault(); up(); });
+  }
+}
+holdButton($("chargeBtn"), startCharge, releaseCharge);
+holdButton($("sweepBtn"), () => setSweep(true), () => setSweep(false));
+$("spinLeft").addEventListener("click", () => { G.spin = -1; updateButtons(); });
+$("spinNone").addEventListener("click", () => { G.spin = 0; updateButtons(); });
+$("spinRight").addEventListener("click", () => { G.spin = 1; updateButtons(); });
+$("newBtn").addEventListener("click", () => { ensureAudio(); newMatch(); });
+$("helpBtn").addEventListener("click", showHelp);
+$("soundBtn").addEventListener("click", () => {
+  G.sound = !G.sound;
+  $("soundBtn").textContent = "Sound: " + (G.sound ? "on" : "off");
+  if (G.sound) ensureAudio();
+});
+$("difficulty").addEventListener("change", evt => {
+  G.difficulty = evt.target.value;
+  log(`Frost CPU set to ${evt.target.value}.`);
+});
+const keys = {};
+window.addEventListener("keydown", evt => {
+  if (evt.repeat) return;
+  keys[evt.key.toLowerCase()] = true;
+  ensureAudio();
+  if (evt.key === " ") { evt.preventDefault(); startCharge(); }
+  if (evt.key.toLowerCase() === "s") setSweep(true);
+  if (evt.key.toLowerCase() === "a") { G.spin = -1; updateButtons(); }
+  if (evt.key.toLowerCase() === "d") { G.spin = 1; updateButtons(); }
+  if (evt.key.toLowerCase() === "w") { G.spin = 0; updateButtons(); }
+  if (evt.key.toLowerCase() === "r" && G.state !== "moving") newMatch();
+  if (evt.key.toLowerCase() === "h") showHelp();
+});
+window.addEventListener("keyup", evt => {
+  keys[evt.key.toLowerCase()] = false;
+  if (evt.key === " ") { evt.preventDefault(); releaseCharge(); }
+  if (evt.key.toLowerCase() === "s") setSweep(false);
+});
+
+/* ---------------- rendering ---------------- */
+const pebble = document.createElement("canvas");
+pebble.width = W; pebble.height = H;
+(function makePebble() {
+  const c = pebble.getContext("2d");
+  let seed = 1234567;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < 5200; i++) {
+    const x = SHEET.left + rnd() * (SHEET.right - SHEET.left);
+    const y = SHEET.top + rnd() * (SHEET.bottom - SHEET.top);
+    c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.5)" : "rgba(140,180,220,.35)";
+    c.beginPath(); c.arc(x, y, 0.7 + rnd() * 1.5, 0, Math.PI * 2); c.fill();
+  }
+  // skate scratches
+  c.strokeStyle = "rgba(255,255,255,.20)"; c.lineWidth = 1;
+  for (let i = 0; i < 90; i++) {
+    const x = SHEET.left + rnd() * (SHEET.right - SHEET.left);
+    const y = SHEET.top + rnd() * (SHEET.bottom - SHEET.top);
+    const a = rnd() * Math.PI, l = 14 + rnd() * 46;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+  }
+})();
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function drawSheet() {
+  // surround boards
+  const board = ctx.createLinearGradient(0, 0, W, H);
+  board.addColorStop(0, "#123a6e"); board.addColorStop(0.5, "#0d2c55"); board.addColorStop(1, "#123a6e");
+  ctx.fillStyle = board; ctx.fillRect(0, 0, W, H);
+  // sponsor-style side stripes (original)
+  for (const x of [10, W - 34]) {
+    ctx.save(); ctx.translate(x + 12, H / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = "rgba(190,225,255,.75)";
+    ctx.font = "700 15px 'Avenir Next', sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("A U R O R A   C U R L I N G   C L U B", 0, 5);
+    ctx.restore();
+  }
+  // ice
+  const ice = ctx.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
+  ice.addColorStop(0, "#eef7ff"); ice.addColorStop(0.45, "#d9ecfc"); ice.addColorStop(1, "#cfe6fa");
+  roundRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 10);
+  ctx.fillStyle = ice; ctx.fill();
+  ctx.save();
+  roundRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 10);
+  ctx.clip();
+  ctx.drawImage(pebble, 0, 0);
+  // centre line
+  ctx.strokeStyle = "rgba(70,130,200,.45)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(HOUSE.x, SHEET.top); ctx.lineTo(HOUSE.x, SHEET.bottom); ctx.stroke();
+  // house rings
+  const rings = [
+    [HOUSE.r12, "#2e7fd9"], [HOUSE.r8, "#ffffff"], [HOUSE.r4, "#e63e4e"], [HOUSE.button, "#ffffff"]
+  ];
+  for (const [r, col] of rings) {
+    ctx.beginPath(); ctx.arc(HOUSE.x, HOUSE.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.strokeStyle = "rgba(20,60,110,.25)"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  // tee line + back line
+  ctx.strokeStyle = "rgba(70,130,200,.6)"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(SHEET.left, HOUSE.y); ctx.lineTo(SHEET.right, HOUSE.y); ctx.stroke();
+  ctx.strokeStyle = "rgba(230,62,78,.75)";
+  ctx.beginPath(); ctx.moveTo(SHEET.left, BACK_Y); ctx.lineTo(SHEET.right, BACK_Y); ctx.stroke();
+  // hog line
+  ctx.fillStyle = "rgba(230,62,78,.85)";
+  ctx.fillRect(SHEET.left, HOG_Y - 4, SHEET.right - SHEET.left, 8);
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.font = "700 10px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("HOG LINE", SHEET.left + 8, HOG_Y - 9);
+  // hack
+  ctx.fillStyle = "#33475e";
+  roundRect(ctx, HACK.x - 26, HACK.y + 14, 52, 12, 5); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "700 10px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("HACK", HACK.x, HACK.y + 42);
+  // free-guard zone tint
+  ctx.fillStyle = "rgba(46,155,255,.06)";
+  ctx.fillRect(SHEET.left, HOUSE.y + HOUSE.r12, SHEET.right - SHEET.left, HOG_Y - HOUSE.y - HOUSE.r12);
+  ctx.restore();
+  // sheet edge
+  roundRect(ctx, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 10);
+  ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = 2; ctx.stroke();
+}
+function drawBrushTrail() {
+  for (const t of G.brushTrail) {
+    const a = clamp(0.5 - t.age * 0.16, 0, 0.5);
+    if (a <= 0) continue;
+    ctx.save();
+    ctx.translate(t.x, t.y); ctx.rotate(t.side * 0.5);
+    ctx.fillStyle = `rgba(120,200,255,${a})`;
+    roundRect(ctx, -26, -5, 52, 10, 5); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.9})`;
+    for (let i = -3; i <= 3; i++) ctx.fillRect(i * 7 - 1, -7, 2, 14);
+    ctx.restore();
+  }
+}
+function drawStone(s) {
+  // shadow
+  ctx.beginPath(); ctx.ellipse(s.x + 3, s.y + 5, STONE_R, STONE_R * 0.92, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(20,50,90,.28)"; ctx.fill();
+  // granite body
+  const g = ctx.createRadialGradient(s.x - 6, s.y - 7, 3, s.x, s.y, STONE_R + 2);
+  g.addColorStop(0, "#fdfefe"); g.addColorStop(0.55, "#c3d2e0"); g.addColorStop(0.85, "#8fa6ba"); g.addColorStop(1, "#6d869c");
+  ctx.beginPath(); ctx.arc(s.x, s.y, STONE_R, 0, Math.PI * 2);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = "rgba(40,70,105,.55)"; ctx.lineWidth = 1.4; ctx.stroke();
+  // running band speckle
+  ctx.save();
+  ctx.beginPath(); ctx.arc(s.x, s.y, STONE_R - 1, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = "rgba(90,120,150,.35)";
+  for (let i = 0; i < 14; i++) {
+    const a = s.rot * 3 + i * 2.399;
+    ctx.beginPath();
+    ctx.arc(s.x + Math.cos(a) * (STONE_R - 4), s.y + Math.sin(a) * (STONE_R - 4), 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // coloured top + handle
+  const team = TEAMS[s.team];
+  const tg = ctx.createRadialGradient(s.x - 4, s.y - 5, 2, s.x, s.y, 11);
+  tg.addColorStop(0, team.light); tg.addColorStop(0.6, team.color); tg.addColorStop(1, team.dark);
+  ctx.beginPath(); ctx.arc(s.x, s.y, 10.5, 0, Math.PI * 2);
+  ctx.fillStyle = tg; ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.save();
+  ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+  ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-6.5, 0); ctx.lineTo(6.5, 0); ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // shot-stone halo
+  if (shotStone() === s && G.state !== "moving") {
+    ctx.beginPath(); ctx.arc(s.x, s.y, STONE_R + 5 + Math.sin(performance.now() / 280) * 1.6, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,209,102,.95)"; ctx.lineWidth = 2.6; ctx.stroke();
+  }
+}
+function predictPath(angle, power, spin) {
+  // ghost simulation for the aim guide (no collisions)
+  let x = HACK.x, y = HACK.y;
+  const speed = powerToSpeed(Math.max(power, drawPower()));
+  let vx = Math.sin(angle) * speed, vy = -Math.cos(angle) * speed;
+  const pts = [{ x, y }];
+  const h = 1 / 30;
+  for (let i = 0; i < 260; i++) {
+    const sp = Math.hypot(vx, vy);
+    if (sp < 6) break;
+    const curlAmt = spin * 13 * clamp(1 - sp / 520, 0, 1);
+    const pvx = -vy / sp, pvy = vx / sp;
+    vx += pvx * curlAmt * h;
+    vy += pvy * curlAmt * h;
+    const nsp = Math.max(0, sp - FRICTION * h);
+    vx *= nsp / sp; vy *= nsp / sp;
+    x += vx * h; y += vy * h;
+    if (i % 4 === 0) pts.push({ x, y });
+    if (y < SHEET.top || x < SHEET.left || x > SHEET.right) break;
+  }
+  pts.push({ x, y });
+  return pts;
+}
+function drawAimGuide() {
+  if (G.state !== "aim" && G.state !== "charging") return;
+  const pts = predictPath(G.aimAngle, G.state === "charging" ? G.power : drawPower(), G.spin);
+  ctx.save();
+  ctx.setLineDash([2, 9]); ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(230,62,30,.85)"; ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const end = pts[pts.length - 1];
+  ctx.beginPath(); ctx.arc(end.x, end.y, STONE_R, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(230,62,30,.9)"; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(end.x, end.y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(230,62,30,.9)"; ctx.fill();
+  ctx.restore();
+  // ready stone at the hack
+  drawStone({ x: HACK.x, y: HACK.y, team: "ember", rot: G.spin * 0.7 });
+}
+function drawBrush() {
+  const s = G.activeStone;
+  const active = (G.sweeping && s && s.team === "ember") || (s && s.aiSweep);
+  if (!active || !s) return;
+  const sp = Math.hypot(s.vx, s.vy);
+  if (sp < 6) return;
+  const nx = s.vx / sp, ny = s.vy / sp;
+  const bx = s.x + nx * (STONE_R + 16), by = s.y + ny * (STONE_R + 16);
+  const sway = Math.sin(G.sweepPhase * 26) * 20;
+  const px = -ny, py = nx;
+  ctx.save();
+  ctx.translate(bx + px * sway, by + py * sway);
+  ctx.rotate(Math.atan2(ny, nx) + Math.PI / 2);
+  // handle
+  ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(34, -52); ctx.stroke();
+  // brush head
+  const hg = ctx.createLinearGradient(-30, 0, 30, 0);
+  hg.addColorStop(0, "#1668b8"); hg.addColorStop(0.5, "#35c4ff"); hg.addColorStop(1, "#1668b8");
+  ctx.fillStyle = hg;
+  roundRect(ctx, -30, -7, 60, 14, 6); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  for (let i = -4; i <= 4; i++) ctx.fillRect(i * 6.5 - 1.2, 5, 2.4, 8);
+  ctx.restore();
+}
+function drawScoreBug() {
+  const label = `END ${Math.min(G.end, ENDS_TOTAL)}/${ENDS_TOTAL} · HAMMER ${TEAMS[G.hammer].name.toUpperCase()} · EMBER ${G.score.ember}–${G.score.frost} FROST`;
+  ctx.save();
+  ctx.font = "700 13px 'Avenir Next', sans-serif";
+  const w = ctx.measureText(label).width + 28;
+  roundRect(ctx, (W - w) / 2, 34, w, 26, 13);
+  ctx.fillStyle = "rgba(7,22,44,.82)"; ctx.fill();
+  ctx.strokeStyle = "rgba(140,190,255,.5)"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = "#eaf4ff"; ctx.textAlign = "center";
+  ctx.fillText(label, W / 2, 51);
+  ctx.restore();
+}
+function draw() {
+  drawSheet();
+  drawBrushTrail();
+  // stone trails
+  for (const s of G.stones) {
+    if (s.trail.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = s.team === "ember" ? "rgba(255,90,60,.30)" : "rgba(46,155,255,.30)";
+      ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath();
+      s.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  drawAimGuide();
+  const sorted = [...G.stones].sort((a, b) => a.y - b.y);
+  for (const s of sorted) drawStone(s);
+  drawBrush();
+  for (const p of G.particles) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${clamp(1 - p.age / p.life, 0, 1)})`;
+    ctx.fill();
+  }
+  drawScoreBug();
+}
+
+/* ---------------- main loop ---------------- */
+let lastT = performance.now();
+let sweepSoundT = 0;
+function frame(now) {
+  const dt = clamp((now - lastT) / 1000, 0, 0.05);
+  lastT = now;
+  // keyboard aiming
+  if (G.state === "aim") {
+    if (keys["arrowleft"]) G.aimAngle = clamp(G.aimAngle - dt * 0.35, -0.24, 0.24);
+    if (keys["arrowright"]) G.aimAngle = clamp(G.aimAngle + dt * 0.35, -0.24, 0.24);
+  }
+  if (G.state === "charging") {
+    G.power += G.chargeDir * dt * 85;
+    if (G.power >= 100) { G.power = 100; G.chargeDir = -1; }
+    if (G.power <= 0) { G.power = 0; G.chargeDir = 1; }
+    updatePowerUI(); updateButtons();
+  }
+  if (G.state === "aiwait") {
+    G.aiTimer -= dt;
+    if (G.aiTimer <= 0) {
+      const shot = aiChooseShot();
+      deliver("frost", shot.angle, shot.power, shot.spin);
+    }
+  }
+  if (G.state === "moving") {
+    aiSweepDecision();
+    stepPhysics(dt);
+    const s = G.activeStone;
+    if (s && G.stones.includes(s)) {
+      const sp = Math.hypot(s.vx, s.vy);
+      if (sp > 20) {
+        s.trail.push({ x: s.x, y: s.y });
+        if (s.trail.length > 90) s.trail.shift();
+      }
+      const sweepingNow = (G.sweeping && s.team === "ember") || s.aiSweep;
+      if (sweepingNow && sp > 25) {
+        G.sweepPhase += dt;
+        const nx = s.vx / sp, ny = s.vy / sp;
+        G.brushTrail.push({
+          x: s.x + nx * (STONE_R + 14) + Math.sin(G.sweepPhase * 26) * -ny * 18,
+          y: s.y + ny * (STONE_R + 14) + Math.sin(G.sweepPhase * 26) * nx * 18,
+          age: 0, side: Math.sign(Math.cos(G.sweepPhase * 26)) || 1
+        });
+        if (G.brushTrail.length > 140) G.brushTrail.shift();
+        sweepSoundT -= dt;
+        if (sweepSoundT <= 0) { sfx.sweep(); sweepSoundT = 0.22; }
+        if (Math.random() < 0.5) spawnChips(s.x + nx * 24, s.y + ny * 24, 26);
+      }
+    }
+    if (!anyMoving()) {
+      for (const st of G.stones) { st.vx = 0; st.vy = 0; }
+      settleThrow();
+    }
+  }
+  for (const t of G.brushTrail) t.age += dt;
+  G.brushTrail = G.brushTrail.filter(t => t.age < 3.2);
+  for (const p of G.particles) {
+    p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt;
+  }
+  G.particles = G.particles.filter(p => p.age < p.life);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- demo scenes (for screenshots) ----------------
+   ?shot=aim | play | score renders a real, deterministic game
+   state so screenshots show the game's own code at work. */
+function placeStone(team, x, y, vx, vy, spin) {
+  const s = { id: ++stoneSeq, team, spin: spin || 0, x, y, vx: vx || 0, vy: vy || 0,
+    rot: (x * 7 + y * 13) % Math.PI, trail: [], aiSweep: false, out: false };
+  G.stones.push(s);
+  return s;
+}
+function demoScene(kind) {
+  G.demo = kind;
+  G.score = { ember: 3, frost: 2 };
+  G.endScores = [{ ember: 2, frost: 0 }, { ember: 1, frost: 2 }];
+  G.end = 3; G.hammer = "ember";
+  hideOverlay();
+  if (kind === "aim") {
+    G.throwIndex = 5;
+    placeStone("frost", HOUSE.x - 8, HOUSE.y - 6);
+    placeStone("ember", HOUSE.x + 52, HOUSE.y + 34);
+    placeStone("frost", HOUSE.x - 30, HOUSE.y + 150);
+    placeStone("ember", HOUSE.x + 96, HOUSE.y - 58);
+    placeStone("frost", HOUSE.x + 130, HOUSE.y + 96);
+    G.state = "aim"; G.aimAngle = -0.045; G.spin = 1; G.power = 0;
+    setBanner("Your throw, Ember", "Aim with the mouse, hold to charge, release to deliver.");
+    log("Frost sits shot — Ember to play.");
+    log("End 3, hammer with Ember.");
+  } else if (kind === "play") {
+    G.throwIndex = 6;
+    placeStone("frost", HOUSE.x - 10, HOUSE.y - 4);
+    placeStone("ember", HOUSE.x + 58, HOUSE.y + 40);
+    placeStone("frost", HOUSE.x - 44, HOUSE.y + 158);
+    placeStone("ember", HOUSE.x + 104, HOUSE.y - 66);
+    placeStone("frost", HOUSE.x + 138, HOUSE.y + 104);
+    placeStone("ember", HOUSE.x - 118, HOUSE.y + 60);
+    const live = placeStone("ember", HOUSE.x - 66, 470, 26, -215, 1);
+    for (let i = 0; i < 26; i++) {
+      live.trail.push({ x: HACK.x - 4 - i * 2.2, y: HACK.y - 12 - i * 12.4 });
+      G.brushTrail.push({
+        x: live.x - 30 + i * 1.1 + Math.sin(i * 1.7) * 20,
+        y: live.y + 150 - i * 5.4, age: i * 0.045, side: i % 2 ? 1 : -1
+      });
+    }
+    G.activeStone = live; G.thrownBy = "ember"; G.sweeping = true;
+    G.state = "moving";
+    setBanner("Sweep! Sweep!", "Brushing melts the pebble — the stone runs farther and straighter.");
+    log("Ember delivers at 41%, curling right.");
+    log("Sweepers are on it — hard!");
+    // keep the demo stone gliding in place for a lively screenshot
+    setInterval(() => {
+      if (G.demo !== "play") return;
+      live.x = HOUSE.x - 66 + Math.sin(performance.now() / 900) * 6;
+      live.y = 470 + Math.cos(performance.now() / 1100) * 8;
+      live.vx = 26; live.vy = -215;
+    }, 50);
+  } else if (kind === "score") {
+    G.score = { ember: 5, frost: 2 };
+    G.endScores = [{ ember: 2, frost: 0 }, { ember: 1, frost: 2 }, { ember: 2, frost: 0 }];
+    G.hammer = "frost";
+    G.throwIndex = 8;
+    placeStone("ember", HOUSE.x - 6, HOUSE.y + 4);
+    placeStone("ember", HOUSE.x + 44, HOUSE.y - 30);
+    placeStone("frost", HOUSE.x - 74, HOUSE.y + 52);
+    placeStone("frost", HOUSE.x + 96, HOUSE.y + 78);
+    placeStone("ember", HOUSE.x - 26, HOUSE.y + 168);
+    placeStone("frost", HOUSE.x + 150, HOUSE.y - 40);
+    G.state = "endsummary";
+    setBanner("Ember takes 2 in end 3", "Match score — Ember 5 · Frost 2");
+    log("End 3: Ember scores 2.");
+    log("Shot stone sat 7px from the button.");
+    showOverlay("Ember +2",
+      "End 3 of 4 is done. Match score: Ember 5 — Frost 2. Frost throws last (hammer) in end 4.",
+      [{ label: "Start end 4", fn: () => { G.end = 4; G.hammer = "frost"; startEnd(); } }]);
+  }
+  updateHUD(); updateButtons(); updatePowerUI();
+}
+
+/* ---------------- self-tests (?test=1) ---------------- */
+function runTests() {
+  const out = [];
+  const check = (name, cond) => out.push(`${cond ? "PASS" : "FAIL"} ${name}`);
+  // scoring: two ember closer than best frost
+  const mk = (team, x, y) => ({ team, x, y });
+  let r = scoreEnd([mk("ember", HOUSE.x + 5, HOUSE.y), mk("ember", HOUSE.x + 40, HOUSE.y),
+    mk("frost", HOUSE.x + 70, HOUSE.y), mk("frost", HOUSE.x, HOUSE.y + 300)]);
+  check("scoring counts stones beating opponent best", r.team === "ember" && r.points === 2);
+  r = scoreEnd([mk("ember", HOUSE.x, HOUSE.y + 400)]);
+  check("blank end when house empty", r.team === null && r.points === 0);
+  r = scoreEnd([mk("frost", HOUSE.x + 3, HOUSE.y), mk("ember", HOUSE.x + 30, HOUSE.y)]);
+  check("frost can score", r.team === "frost" && r.points === 1);
+  // draw weight sanity
+  check("draw power in playable range", drawPower() > 15 && drawPower() < 80);
+  // physics: head-on collision transfers momentum
+  G.stones = [
+    { id: 901, team: "ember", spin: 0, x: 280, y: 500, vx: 0, vy: -200, rot: 0, trail: [] },
+    { id: 902, team: "frost", spin: 0, x: 280, y: 440, vx: 0, vy: 0, rot: 0, trail: [] }
+  ];
+  G.activeStone = G.stones[0];
+  for (let i = 0; i < 240 && anyMoving(); i++) stepPhysics(1 / 60);
+  check("takeout moves target stone up-sheet", G.stones[1].y < 430);
+  check("stones come to rest", !anyMoving());
+  // curl bends right for spin +1
+  G.stones = [{ id: 903, team: "ember", spin: 1, x: HACK.x, y: HACK.y, vx: 0, vy: -powerToSpeed(drawPower()), rot: 0, trail: [] }];
+  G.activeStone = G.stones[0]; G.sweeping = false;
+  for (let i = 0; i < 900 && anyMoving(); i++) stepPhysics(1 / 60);
+  check("spin +1 curls right", G.stones[0].x > HACK.x + 8);
+  check("draw weight reaches the house", dist(G.stones[0], HOUSE) < HOUSE.r12 + 60);
+  // sweeping carries farther
+  const runOut = sweep => {
+    G.stones = [{ id: 904, team: "ember", spin: 0, x: HACK.x, y: HACK.y, vx: 0, vy: -powerToSpeed(drawPower() * 0.72), rot: 0, trail: [] }];
+    G.activeStone = G.stones[0]; G.sweeping = sweep;
+    const stone = G.stones[0];
+    for (let i = 0; i < 1200 && anyMoving(); i++) stepPhysics(1 / 60);
+    return stone.y;
+  };
+  check("sweeping extends the slide", runOut(true) < runOut(false) - 30);
+  G.sweeping = false;
+  // AI always returns a sane shot
+  G.stones = [placeStone("ember", HOUSE.x, HOUSE.y)];
+  G.throwIndex = 3;
+  for (const d of ["easy", "normal", "hard"]) {
+    G.difficulty = d;
+    const s = aiChooseShot();
+    check(`AI shot sane (${d})`, isFinite(s.angle) && s.power > 0 && s.power <= 100);
+  }
+  G.stones = []; G.activeStone = null;
+  const el = $("test-results");
+  el.style.display = "block";
+  el.textContent = out.join("\n");
+  document.title = out.some(l => l.startsWith("FAIL")) ? "TESTS FAILED" : "TESTS PASSED";
+  window.__tests = out;
+}
+
+/* ---------------- boot ---------------- */
+const params = new URLSearchParams(location.search || window.__FORCE_QUERY__ || "");
+updateHUD(); updatePowerUI();
+if (params.get("test") === "1") {
+  runTests();
+  demoScene("aim");
+} else if (params.get("shot")) {
+  demoScene(params.get("shot"));
+} else {
+  G.state = "menu";
+  setBanner("Welcome to Aurora Curling", "Four ends against the Frost CPU. You throw orange.");
+  log("Ice is pebbled and ready.");
+  showOverlay("Aurora Curling",
+    "You are Ember, throwing orange against the Frost CPU over 4 ends. " +
+    "Aim, pick your curl, hold to charge, release — then sweep your stone home. " +
+    "Closest to the button scores. The hammer (last stone) swings to whoever loses an end.",
+    [
+      { label: "Start match", fn: newMatch },
+      { label: "How to play", ghost: true, fn: showHelp }
+    ]);
+  updateButtons();
+}
+requestAnimationFrame(frame);
+window.__game = G;
+window.__api = { newMatch, deliver, aiChooseShot, stepPhysics, scoreEnd, drawPower, settleThrow };
+</script>
+</body>
+</html>
